@@ -1,5 +1,5 @@
-"""Surveille Bandai TCG+ et prévient (PC + téléphone) dès que l'événement configuré
-(par défaut « [December 2026] OP Store Tournament Event ») est mis en ligne.
+"""Surveille Bandai TCG+ et prévient (PC + téléphone) dès qu'un événement dont le titre
+contient l'un des mots-clés de config.EVENT_KEYWORDS (ex : « January ») est mis en ligne.
 
 Pas besoin de navigateur ni de compte : le script interroge directement l'API
 publique utilisée par le site.
@@ -63,15 +63,24 @@ def fetch_events():
         offset += limit
 
 
-def title_matches(candidate, title):
-    """Le titre contient celui recherché, sans être une variante d'une autre région."""
-    candidate = (candidate or "").lower()
-    return (title.lower().strip() in candidate
-            and not any(x in candidate for x in getattr(config, "EVENT_TITLE_EXCLUDE", [])))
+def _norm(text):
+    """Minuscules, sans espaces : « Jan - Mar 2027 » et « Jan-Mar 2027 » se comparent pareil."""
+    return "".join((text or "").lower().split())
 
 
-def find_event(events, title):
-    return next((e for e in events if title_matches(e["title"], title)), None)
+def title_matches(candidate, keywords):
+    """Le titre contient l'un des mots-clés, sans être une variante d'une autre région."""
+    candidate = _norm(candidate)
+    return (any(_norm(k) in candidate for k in keywords)
+            and not any(_norm(x) in candidate for x in getattr(config, "EVENT_TITLE_EXCLUDE", [])))
+
+
+def find_events(events, keywords):
+    return [e for e in events if title_matches(e["title"], keywords)]
+
+
+def describe(keywords):
+    return ", ".join(f"« {k} »" for k in keywords)
 
 
 # ---------------------------------------------------------------------------
@@ -145,11 +154,15 @@ def heartbeat(title, body, state):
     state["dernier_signe_de_vie"] = time.time()
 
 
-def notify_startup(title, state):
+def watching(keywords):
+    return f"Je surveille les événements contenant {describe(keywords)}."
+
+
+def notify_startup(keywords, state):
     try:
-        body = events_body(f"Je surveille « {title} ».", fetch_events())
+        body = events_body(watching(keywords), fetch_events())
     except Exception as e:
-        body = events_body(f"Je surveille « {title} ».", error=repr(e))
+        body = events_body(watching(keywords), error=repr(e))
     log("Notification de lancement envoyée sur le téléphone.")
     notify_phone("Bot One Piece lancé", body, priority=config.HEARTBEAT_PRIORITY, tags=("rocket",))
     state["dernier_signe_de_vie"] = time.time()
@@ -225,14 +238,22 @@ def format_tournaments(tournaments):
                      for t in tournaments)
 
 
-def check_list(title, state, events):
-    """Page d'accueil. Quand l'événement est en ligne, cherche les tournois de la boutique.
-    Renvoie (événement ou None, True si au moins un tournoi de la boutique a été trouvé)."""
-    event = find_event(events, title)
-    if not event:
-        log(f"Accueil vérifié ({len(events)} événements en ligne) : « {title} » pas encore là.")
-        return None, False
+def check_list(keywords, state, events):
+    """Page d'accueil. Pour chaque événement en ligne qui correspond aux mots-clés, cherche les
+    tournois de la boutique. Renvoie (événements trouvés, True si au moins un tournoi de la
+    boutique a été trouvé)."""
+    matches = find_events(events, keywords)
+    if not matches:
+        log(f"Accueil vérifié ({len(events)} événements en ligne) : rien pour {describe(keywords)}.")
+        return [], False
+    found_any = False
+    for event in matches:
+        found_any |= check_event(event, state, events)
+    return matches, found_any
 
+
+def check_event(event, state, events):
+    """Un événement en ligne : notifie à sa sortie, puis quand la boutique a un tournoi."""
     sid = event["event_series_id"]
     tournaments = fetch_shop_tournaments(sid)
     found = bool(tournaments)
@@ -243,7 +264,7 @@ def check_list(title, state, events):
         shop_txt = (f"Pas encore de tournoi « {config.SHOP_NAME} ». Je continue de vérifier "
                     f"et je te préviens dès qu'il y en a un.")
         click = HOME_URL
-    log(f"Événement en ligne. {shop_txt}")
+    log(f"Événement en ligne : {event['title']}. {shop_txt}")
 
     if f"liste:{sid}" not in state["notifie"]:
         notify(f"NOUVEL EVENT DETECTE : {event['title']}",
@@ -254,10 +275,10 @@ def check_list(title, state, events):
     elif found and f"boutique:{sid}" not in state["notifie"]:
         notify(f"TOURNOI DISPO : {config.SHOP_NAME}", f"{event['title']}\n\n{shop_txt}", click=click)
         state["notifie"].append(f"boutique:{sid}")
-    return event, found
+    return found
 
 
-def check_hidden(title, state):
+def check_hidden(keywords, state):
     """Parcourt les numéros d'événements récents pour repérer l'événement dès sa
     création, avant même qu'il apparaisse sur la page d'accueil."""
     known = set(state["ids_connus"])
@@ -291,7 +312,9 @@ def check_hidden(title, state):
             misses = 0
         known.add(sid)
         max_id = max(max_id, sid)
-        if title_matches(data["event_series_title"], title):
+        games = getattr(config, "SCAN_GAME_TITLE_IDS", None)
+        if (title_matches(data["event_series_title"], keywords)
+                and (not games or data.get("game_title_id") in games)):
             key = f"coulisses:{sid}"
             if key not in state["notifie"]:
                 terms = data.get("terms") or [{}]
@@ -309,7 +332,8 @@ def check_hidden(title, state):
 
 def main():
     ap = argparse.ArgumentParser(description="Alerte quand un événement One Piece sort sur Bandai TCG+")
-    ap.add_argument("--event", default=config.EVENT_TITLE, help="nom de l'événement à surveiller")
+    ap.add_argument("--event", action="append",
+                    help="mot-clé à surveiller (répétable), à la place de EVENT_KEYWORDS de config.py")
     ap.add_argument("--once", action="store_true", help="une seule vérification")
     ap.add_argument("--test", action="store_true", help="envoie une notification de test")
     ap.add_argument("--liste", action="store_true", help="affiche les événements en ligne")
@@ -324,6 +348,7 @@ def main():
         print(format_events(fetch_events()))
         return
 
+    keywords = args.event or config.EVENT_KEYWORDS
     state = load_state()
     no_event = "Vérification régulière, pas de nouvel event détecté"
     no_shop = f"Vérification régulière, pas encore de tournoi {config.SHOP_NAME}"
@@ -333,44 +358,44 @@ def main():
             state["dernier_signe_de_vie"] = 0
         try:
             events = fetch_events()
-            event, found = check_list(args.event, state, events)
+            event, found = check_list(keywords, state, events)
             if not found and heartbeat_due(state):
-                heartbeat(no_shop if event else no_event, events_body(f"Je surveille « {args.event} ».", events), state)
+                heartbeat(no_shop if event else no_event, events_body(watching(keywords), events), state)
             if not event:
-                check_hidden(args.event, state)
+                check_hidden(keywords, state)
         except Exception as e:
             log(f"Erreur : {e!r}")
             if heartbeat_due(state):
-                heartbeat(no_event, events_body(f"Je surveille « {args.event} ».", error=repr(e)), state)
+                heartbeat(no_event, events_body(watching(keywords), error=repr(e)), state)
         save_state(state)
         return
 
-    log(f"Surveillance de « {args.event} » (Ctrl+C pour arrêter)")
-    notify_startup(args.event, state)
+    log(f"Surveillance des événements contenant {describe(keywords)} (Ctrl+C pour arrêter)")
+    notify_startup(keywords, state)
     last_scan = 0
     event = None
     while True:
         try:
             # Accueil d'abord (rapide), puis le scan en coulisses (plus long)
             events = fetch_events()
-            event, found = check_list(args.event, state, events)
+            event, found = check_list(keywords, state, events)
             if found:
                 save_state(state)
                 log("Tournoi de la boutique trouvé, terminé. Bonne inscription !")
                 return
             if heartbeat_due(state):
-                heartbeat(no_shop if event else no_event, events_body(f"Je surveille « {args.event} ».", events), state)
+                heartbeat(no_shop if event else no_event, events_body(watching(keywords), events), state)
             save_state(state)
             # Inutile de scanner les coulisses une fois l'événement en ligne
             if not event and time.time() - last_scan >= config.SCAN_INTERVAL:
-                check_hidden(args.event, state)
+                check_hidden(keywords, state)
                 last_scan = time.time()
                 save_state(state)
         except Exception as e:
             log(f"Erreur (on réessaie) : {e!r}")
             if heartbeat_due(state):
                 heartbeat(no_shop if event else no_event,
-                          events_body(f"Je surveille « {args.event} ».", error=repr(e)), state)
+                          events_body(watching(keywords), error=repr(e)), state)
         pause = config.CHECK_INTERVAL + random.randint(0, 30)
         log(f"Prochaine vérification à {datetime.fromtimestamp(time.time() + pause):%H:%M:%S}.")
         time.sleep(pause)

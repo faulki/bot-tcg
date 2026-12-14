@@ -3,7 +3,8 @@
 ## Alerte simple (recommandé) : `surveille.py`
 
 Pas de navigateur, pas de compte : interroge directement l'API publique de Bandai TCG+
-et notifie (PC + téléphone via ntfy) dès que l'événement de `config.py` sort.
+et notifie (PC + téléphone via ntfy) dès qu'un événement dont le titre contient l'un des
+mots-clés `EVENT_KEYWORDS` de `config.py` sort (actuellement « January », « Janvier », « Jan-Mar », « Jan 2027 »).
 
 ```
 python surveille.py --test     # notification de test
@@ -33,8 +34,11 @@ En plus, sur le téléphone :
 Astuce : Bandai crée les événements boutique OP des mois à l'avance, avec des numéros qui se
 suivent (8034 = octobre, 8035 = novembre). Le numéro du mois suivant existe déjà mais renvoie 404
 tant qu'il est caché : mets-le dans `SCAN_EXTRA_IDS` (`config.py`), il est vérifié à chaque passage.
-Pour passer au mois suivant : change `EVENT_TITLE`, et `SCAN_EXTRA_IDS` si tu as repéré le numéro
-(8036 = décembre ; le trimestre suivant aura sans doute une nouvelle série de numéros).
+Pour passer au mois suivant : change `EVENT_KEYWORDS` (ex : `["February", "Février", "Feb 2027"]`)
+et `EVENT_TITLE`, et `SCAN_EXTRA_IDS` si tu as repéré le numéro (8036 = décembre ; janvier 2027 :
+pas encore créé au 14/12). Majuscules et espaces sont ignorés ; tous les événements qui
+correspondent sont suivis (pas seulement le premier). Le scan en coulisses ne garde que One Piece
+(`SCAN_GAME_TITLE_IDS`), car d'autres jeux en Asie ont aussi des « [January] … ».
 
 L'état (numéros déjà vus, alertes déjà envoyées) est gardé dans `etat_surveillance.json`.
 
@@ -76,7 +80,7 @@ Avant de modifier le code sur le PC, fais `git pull` (le bot y enregistre son é
 ## Inscription automatique (ancien bot) : `bot.py`
 
 Surveille la page d'accueil de Bandai TCG+. Dès que l'événement configuré apparaît
-(par défaut `[December 2026] OP Store Tournament Event`), il :
+(par défaut `[January 2027] OP Store Tournament Event`), il :
 
 1. clique sur **Détails de l'événement**
 2. clique sur **Confirmer série de tournoi**

@@ -2,11 +2,17 @@
 # Configuration du bot — modifie les valeurs ici
 # ---------------------------------------------------------------------------
 
-# Nom exact (ou partiel) de l'événement à surveiller sur la page d'accueil
-EVENT_TITLE = "[December 2026] OP Store Tournament Event"
+# Nom attendu de l'événement (utilisé par bot.py, l'ancien bot d'inscription)
+EVENT_TITLE = "[January 2027] OP Store Tournament Event"
+
+# Mots-clés surveillés par surveille.py : un événement est signalé si son titre contient
+# l'un d'eux (majuscules et espaces ignorés). Plusieurs variantes au cas où Bandai change
+# le format du titre (ex : « [January 2027] … », « [Jan - Mar 2027] … », titre en français).
+EVENT_KEYWORDS = ["January", "Janvier", "Jan-Mar", "Jan 2027"]
 
 # Variantes d'autres régions à ignorer (ex : « [November 2026] OP Store Tournament Event (middle east) »)
-EVENT_TITLE_EXCLUDE = ["middle east", "north america", "latin america", "oceania", "brazil", "asia"]
+EVENT_TITLE_EXCLUDE = ["middle east", "north america", "latin america", "oceania", "brazil", "asia",
+                       "gamestop"]
 
 # Boutique à laquelle s'inscrire
 SHOP_NAME = "One Piece Official Shop Paris"
@@ -20,13 +26,17 @@ CHECK_INTERVAL = 120
 # Détection « en coulisses » (surveille.py) : l'API permet de lire un événement par son
 # numéro avant qu'il soit affiché sur l'accueil. Les numéros se suivent.
 SCAN_INTERVAL = 600         # vérifie les nouveaux numéros toutes les 10 min
-SCAN_START_ID = 8600        # point de départ au 1er lancement (octobre = 8034)
+SCAN_START_ID = 9469        # point de départ au 1er lancement (dernier numéro au 14/12/2026)
 SCAN_FORWARD_MISSES = 30    # s'arrête après 30 numéros vides d'affilée
 SCAN_RECHECK_WINDOW = 150   # revérifie les trous parmi les 150 derniers numéros
 # Numéros vérifiés à chaque passage, même anciens. Bandai crée les événements boutique OP
-# longtemps à l'avance, à la suite : 8034 = octobre, 8035 = novembre, 8036 = existe mais caché
-# (404) en novembre 2026 → très probablement décembre.
-SCAN_EXTRA_IDS = [8036]
+# longtemps à l'avance, à la suite : 8033 = oct-déc, 8034 = octobre, 8035 = novembre,
+# 8036 = décembre. Le numéro de janvier 2027 n'est pas encore connu (mi-décembre 2026).
+SCAN_EXTRA_IDS = []
+# Le scan en coulisses voit les événements de tous les jeux et de tous les pays : on ne garde
+# que One Piece (game_title_id 4 dans l'API), sinon « January » déclenche de fausses alertes
+# (ex : « [January] Shop Battle -Standard- [TH] » d'autres jeux).
+SCAN_GAME_TITLE_IDS = [4]
 
 # Notifications push sur ton téléphone via https://ntfy.sh (gratuit, sans compte).
 # 1. Installe l'app "ntfy" sur ton téléphone
