@@ -44,9 +44,15 @@ SCAN_GAME_TITLE_IDS = [4]
 # 3. Mets ce même nom dans config_local.py (fichier gardé sur ton PC, jamais publié sur GitHub).
 #    Sur GitHub, il est dans le secret NTFY_TOPIC du dépôt.
 try:
-    from config_local import NTFY_TOPIC
+    import config_local as _local
 except ImportError:
-    NTFY_TOPIC = ""
+    _local = None
+NTFY_TOPIC = getattr(_local, "NTFY_TOPIC", "")
+
+# Notifications Telegram (plus fiables que ntfy sur iPhone) : voir README.
+# Sur ce PC : dans config_local.py. Sur GitHub : secrets TELEGRAM_TOKEN et TELEGRAM_CHAT_ID.
+TELEGRAM_TOKEN = getattr(_local, "TELEGRAM_TOKEN", "")
+TELEGRAM_CHAT_ID = getattr(_local, "TELEGRAM_CHAT_ID", "")
 
 # « Signe de vie » (surveille.py) : notification discrète sur le téléphone, même si rien
 # n'est détecté, avec la liste des événements en ligne. En secondes ; 0 pour désactiver.

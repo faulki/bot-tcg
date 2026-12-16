@@ -22,6 +22,7 @@ from playwright.sync_api import TimeoutError as PWTimeout
 from playwright.sync_api import sync_playwright
 
 import config
+import telegram_notif
 
 ROOT = Path(__file__).parent
 PROFILE_DIR = ROOT / "profil_navigateur"
@@ -54,6 +55,10 @@ def notify(title, message):
         winsound.MessageBeep(winsound.MB_ICONEXCLAMATION)
     except Exception:
         pass
+    try:
+        telegram_notif.send(title, message, url="https://www.bandai-tcg-plus.com/home")
+    except Exception as e:
+        log(f"Échec notification Telegram : {e}")
     if not config.NTFY_TOPIC:
         return
     try:

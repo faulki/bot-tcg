@@ -129,6 +129,22 @@ Les tournois déjà traités sont notés dans `inscriptions.json` pour ne pas re
 
 ## Notifications sur téléphone
 
+### Telegram (recommandé, fiable sur iPhone)
+
+1. Sur Telegram, écris à **@BotFather**, envoie `/newbot`, choisis un nom et un identifiant
+   (finissant par `bot`). Il te donne un **jeton** du genre `123456789:AAH...`.
+2. Ouvre la conversation avec ton nouveau bot et envoie-lui `/start`.
+3. Dans `config_local.py`, ajoute `TELEGRAM_TOKEN = "le jeton"`, puis lance
+   `python telegram_notif.py` : il affiche la ligne `TELEGRAM_CHAT_ID = "..."` à ajouter aussi.
+4. Teste avec `python surveille.py --test`.
+5. Sur GitHub : **Settings → Secrets and variables → Actions → New repository secret**,
+   crée `TELEGRAM_TOKEN` et `TELEGRAM_CHAT_ID` avec les mêmes valeurs.
+
+Le jeton permet d'envoyer des messages à ta place : ne le publie jamais (il reste dans
+`config_local.py`, ignoré par git, et dans les secrets GitHub).
+
+### ntfy (en plus, facultatif)
+
 1. Installe l'app **ntfy** (Android / iOS)
 2. Abonne-toi à un topic au nom unique, ex. `op-chatelet-k8x2q9`
 3. Mets ce nom dans `NTFY_TOPIC` dans `config.py`

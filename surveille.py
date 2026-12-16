@@ -24,6 +24,7 @@ from datetime import datetime
 from pathlib import Path
 
 import config
+import telegram_notif
 
 API_URL = "https://api.bandai-tcg-plus.com/api/user/eventseries"
 EVENT_LIST_URL = "https://api.bandai-tcg-plus.com/api/user/event/list"
@@ -117,6 +118,11 @@ def notify_pc(title, message):
 def notify_phone(title, message, priority=5, tags=("rotating_light",), click=HOME_URL):
     """Push ntfy. Le lien https://www.bandai-tcg-plus.com/... ouvre directement l'appli
     TCG+ si elle est installée (Android et iPhone), sinon le navigateur."""
+    try:
+        # Priorité 1-2 : sans son ; 3 et plus : avec son
+        telegram_notif.send(title, message, silent=priority <= 2, url=click)
+    except Exception as e:
+        log(f"Échec notification Telegram : {e}")
     if not NTFY_TOPIC:
         return
     try:
@@ -126,7 +132,7 @@ def notify_phone(title, message, priority=5, tags=("rotating_light",), click=HOM
                                      headers={"Content-Type": "application/json"})
         urllib.request.urlopen(req, timeout=15)
     except Exception as e:
-        log(f"Échec notification téléphone : {e}")
+        log(f"Échec notification ntfy : {e}")
 
 
 def notify(title, message, click=HOME_URL):
