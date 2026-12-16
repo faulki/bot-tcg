@@ -53,9 +53,9 @@ except ImportError:
 # 7200 = toutes les 2 h, 1800 = toutes les 30 min.
 HEARTBEAT_INTERVAL = 7200
 # Priorité ntfy du signe de vie et de la notif de lancement : 3 = normale, 4 = haute
-# (bannière + son), 5 = urgente (passe même en mode Ne pas déranger)
-# 5 : en priorité 4, le téléphone affichait certains signes de vie sans bannière ni son.
-HEARTBEAT_PRIORITY = 5
+# (bannière + son), 5 = urgente (passe même en mode Ne pas déranger).
+# Les alertes « nouvel event / tournoi dispo » restent toujours en 5.
+HEARTBEAT_PRIORITY = 4
 
 # Textes des boutons tels qu'affichés sur le site (en français).
 # Les apostrophes ' et ’ sont traitées comme équivalentes.
