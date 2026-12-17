@@ -6,13 +6,25 @@ d'environnement TELEGRAM_TOKEN / TELEGRAM_CHAT_ID (secrets GitHub), sinon de con
 import html
 import json
 import os
+import urllib.error
 import urllib.request
 
 import config
 
-TOKEN = os.environ.get("TELEGRAM_TOKEN") or config.TELEGRAM_TOKEN
-CHAT_ID = os.environ.get("TELEGRAM_CHAT_ID") or config.TELEGRAM_CHAT_ID
+
+def _setting(name):
+    # Tolère les espaces, retours à la ligne et guillemets collés par erreur dans un secret GitHub
+    value = os.environ.get(name) or getattr(config, name, "")
+    return str(value).strip().strip("\"'").strip()
+
+
+TOKEN = _setting("TELEGRAM_TOKEN")
+CHAT_ID = _setting("TELEGRAM_CHAT_ID")
 MAX_LEN = 4000  # Telegram refuse les messages de plus de 4096 caractères
+
+
+def configured():
+    return bool(TOKEN and CHAT_ID)
 
 
 def api(method, payload=None):
@@ -21,14 +33,19 @@ def api(method, payload=None):
         data=json.dumps(payload or {}).encode("utf-8"),
         headers={"Content-Type": "application/json"},
     )
-    with urllib.request.urlopen(req, timeout=15) as r:
-        return json.load(r)["result"]
+    try:
+        with urllib.request.urlopen(req, timeout=15) as r:
+            return json.load(r)["result"]
+    except urllib.error.HTTPError as e:
+        # Le jeton est dans l'URL : on ne remonte que la réponse de Telegram
+        detail = e.read().decode("utf-8", "replace")
+        raise RuntimeError(f"Telegram a refusé ({e.code}) : {detail}") from None
 
 
 def send(title, message, silent=False, url=None, button="Ouvrir Bandai TCG+"):
     """Envoie « titre en gras + message ». silent=True : arrive sans son.
     Ne fait rien si Telegram n'est pas configuré. Lève une exception en cas d'échec."""
-    if not (TOKEN and CHAT_ID):
+    if not configured():
         return
     text = f"<b>{html.escape(title)}</b>\n\n{html.escape(message)}"
     if len(text) > MAX_LEN:

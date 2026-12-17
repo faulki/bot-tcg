@@ -347,6 +347,8 @@ def main():
                     help="avec --once : envoie le signe de vie même si le dernier est récent")
     args = ap.parse_args()
 
+    if not telegram_notif.configured():
+        log("Telegram non configuré (TELEGRAM_TOKEN / TELEGRAM_CHAT_ID vides) : notifications Telegram désactivées.")
     if args.test:
         notify("Test bot One Piece", "Si tu vois ce message, les notifications marchent !")
         return
